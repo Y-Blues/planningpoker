@@ -1,4 +1,6 @@
+import json
 import unittest
+from importlib import resources
 
 from ycappuccino.ui_web.navigation import Navigator
 from ycappuccino.ui_web.testing import FakeDom, FakeElement
@@ -42,6 +44,40 @@ class FakePoker:
         return call
 
 
+def seeded(package: str, path: str) -> list:
+    """a seed file's records (what SeedLoader writes into the storage)"""
+    return json.loads(resources.files(package).joinpath(path).read_text(encoding="utf-8"))
+
+
+class FakeCrud:
+    """the storage as ICrud reads it to a visitor: the seeded languages and texts (ui_content's platform, the poker's)"""
+
+    def __init__(self, items=None):
+        self.items = items if items is not None else {
+            "language": seeded("ycappuccino.ui_content", "seed/platform/languages.json"),
+            "translation": seeded("ycappuccino.ui_content", "seed/platform/translations.json")
+            + seeded("ycappuccino.planningpoker", "seed/translations.json")}
+        self.error = None
+        self.asked = []
+
+    async def get_many(self, item, params, subject=None):
+        self.asked.append((item, params))
+        if self.error is not None:
+            raise self.error
+        rows = self.items.get(item, [])
+        offset = int(params.get("offset") or 0)
+        return {"items": rows[offset: offset + int(params.get("limit") or 50)]}
+
+
+def texts():
+    """the Locale the page reads from FakeCrud (ui.i18n.load_locale)"""
+    import asyncio
+    from ycappuccino.ui.datasource import PagedSource
+    from ycappuccino.ui.i18n import I18nItems, load_locale
+    from ycappuccino.ui.ycappuccino_transport import CrudDataSource
+    return asyncio.run(load_locale(PagedSource(CrudDataSource(FakeCrud())), items=I18nItems("language", "translation")))
+
+
 class FakeSubscriptions:
     def __init__(self):
         self.topics = []
@@ -63,13 +99,15 @@ class FakePage:
 
 class Page(unittest.IsolatedAsyncioTestCase):
 
-    async def open(self, location="/", answer=None, preferences=None):
+    async def open(self, location="/", answer=None, preferences=None, languages=("fr-FR",), crud=None):
         self.dom = FakeDom(location)
+        self.dom.browser_languages = list(languages)
         self.dom.preferences.update(preferences or {})
         self.poker = FakePoker()
         self.poker.answer = answer
         self.subscriptions = FakeSubscriptions()
-        self.page = PokerPage(FakePage(self.dom), self.poker, self.subscriptions)
+        self.crud = crud or FakeCrud()
+        self.page = PokerPage(FakePage(self.dom), self.poker, self.subscriptions, self.crud)
         await self.page.start()
         await self.page._loading
         return self.page
@@ -113,10 +151,10 @@ class TestIdentity(Page):
 
     async def test_an_unknown_room_says_so(self):
         page = await self.open("/#" + "x" * 3)
-        self.assertEqual(page._ui["error"].text, NOT_FOUND)
+        self.assertEqual(page._ui["error"].text, "Salle introuvable.")
         self.poker.error = NotFound(NOT_FOUND)
         await page.open_room("Z" * 32)
-        self.assertEqual(page._ui["error"].text, NOT_FOUND)
+        self.assertEqual(page._ui["error"].text, "Salle introuvable.")
         self.assertEqual(self.subscriptions.topics, [])
 
 
@@ -169,6 +207,13 @@ class TestTable(Page):
         await self.open("/#" + ROOM, answer={**state(), "me": "b"})
         await self.page.on_message(room_topic(ROOM), {**state(people=("a",)), "stamp": 2})
         self.assertIn("retiré", self.page._ui["error"].text)
+
+    async def test_a_participant_removed_while_disconnected_is_told_on_catching_up(self):
+        await self.open("/#" + ROOM, answer={**state(), "me": "b"})
+        self.poker.answer = {**state(people=("a",)), "stamp": 2, "me": None}   # the resubscription's state: not joined
+        await self.page.subscription_changed(room_topic(ROOM), True, "")
+        self.assertIn("retiré", self.page._ui["error"].text)
+        self.assertFalse(self.hidden("welcome"))
         self.assertFalse(self.hidden("welcome"))
 
 
@@ -256,10 +301,30 @@ class TestAvatarAndFooter(Page):
 class TestView(unittest.TestCase):
 
     def test_status_and_recap(self):
-        self.assertEqual(view.status(state(task=False), "a"), "Choisissez la première tâche.")
-        self.assertEqual(view.status(state(me_votes=True), "b"), "2 votes sur 2")
-        self.assertEqual(view.recap(state(revealed=True)), ([{"depth": 0, "number": "12", "title": "", "kind": "", "final": "8", "sub": ""}], "8"))
-        self.assertEqual(view.results(state(revealed=True))[0], ("Moyenne", "5,5"))
+        t = texts().with_language("fr").t
+        self.assertEqual(view.status(state(task=False), "a", t), "Choisissez la première tâche.")
+        self.assertEqual(view.status(state(me_votes=True), "b", t), "2 votes sur 2")
+        self.assertEqual(view.recap(state(revealed=True)), ([{"depth": 0, "number": "12", "title": "", "kind": "", "final": "8", "sub": "", "divided": ""}], "8"))
+        self.assertEqual(view.results(state(revealed=True))[0], (view.AVERAGE, "5,5"))
+
+    def test_divided_up_rounds_up(self):
+        self.assertEqual([view.divided_up(total) for total in (0, 1, 8, 13, 16, 17, 24.5)], [0, 1, 1, 2, 2, 3, 4])
+
+    def test_only_a_story_with_children_shows_its_total_divided(self):
+        tree = [{"number": "E", "kind": "epic", "final": "", "total": 30, "children": [
+            {"number": "S1", "kind": "story", "final": "5", "total": 17, "children": [
+                {"number": "T1", "kind": "subtask", "final": "13", "total": 0, "children": []},
+                {"number": "T2", "kind": "subtask", "final": "?", "total": 0, "children": []},
+                {"number": "T3", "kind": "subtask", "final": "3", "total": 0, "children": []},
+                {"number": "T4", "kind": "subtask", "final": "1", "total": 0, "children": []}]},
+            {"number": "S2", "kind": "story", "final": "8", "total": 0, "children": []},
+            {"number": "S3", "kind": "story", "final": "", "total": 0, "children": [
+                {"number": "T5", "kind": "subtask", "final": "☕", "total": 0, "children": []}]}]}]
+        rows, total = view.recap({"recap": tree})
+        self.assertEqual({row["number"]: (row["sub"], row["divided"]) for row in rows},
+                         {"E": ("30", ""), "S1": ("17", "3"), "T1": ("", ""), "T2": ("", ""), "T3": ("", ""),
+                          "T4": ("", ""), "S2": ("", ""), "S3": ("0", "0"), "T5": ("", "")})
+        self.assertEqual(total, "30")
 
     def test_moments_play_once(self):
         first, snap = view.moments(None, state(), "a", "")
@@ -380,6 +445,13 @@ class TestJiraImport(Page):
         self.assertEqual([r.attrs["class"] for r in rows], ["pp-depth-0 is-parent", "pp-depth-1"])
         self.assertEqual([td.text for td in self.find("td")][-3:], ["Total", "5", ""])
         self.assertEqual(self.find(".pp-sub")[0].text, "5")
+        self.assertEqual(self.find(".pp-divided"), [])   # no story with children: no ÷ 8 column
+        recap[0]["total"], recap[0]["children"][0]["children"] = 18, [
+            {"number": "KP-3", "title": "", "kind": "subtask", "final": "13", "total": 0, "children": []}]
+        recap[0]["children"][0]["total"] = 13
+        await self.open("/#" + ROOM, answer={**state(revealed=True), "recap": recap, "me": "b", "stamp": 9})
+        self.assertEqual([td.text for td in self.find(".pp-divided")], ["÷ 8", "", "2", ""])   # header, epic, story, sub-task
+        self.assertEqual([td.text for td in self.find("td")][-4:], ["Total", "18", "", ""])
         self.assertEqual(len(self.find(".pp-queue-item")), 0)   # a guest sees the recap only
         await self.open("/#" + ROOM, answer={**state(me_votes=False), "queue": queue, "me": "a"})   # a vote in progress
         self.assertTrue(all("disabled" in item.attrs for item in self.find(".pp-queue-item")))
