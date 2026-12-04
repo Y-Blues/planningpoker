@@ -3,6 +3,11 @@
 name: planningpoker
 apps: [planningpoker]
 include: [ycappuccino.storage/profiles/mongo.yml]
+# loading levers (ycappuccino-build): the wheels and Pyodide's stdlib stored and sent brotli (about 40 % less on the wire), the
+# first screen's imports learned at build (in a headless Chromium) and put in the device's first Pyodide snapshot, so its
+# second visit restores it instead of building a fuller one
+client_zips: stored
+client_imports: learn
 public_path: ${public.path:/planningpoker}
 config:
   http_server:
