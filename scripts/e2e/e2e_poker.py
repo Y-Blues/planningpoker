@@ -181,6 +181,12 @@ def jira_import(context, alice, bob):
         " return Math.abs((l.top + l.bottom) - (b.top + b.bottom)) < 12 && t.top >= b.bottom - 1 && first.left - t.left < 2"
         " && document.documentElement.scrollWidth <= window.innerWidth; })()"))
     alice.screenshot(path=os.path.join(SHOTS, "6g_host_header_768.png"))
+    alice.set_viewport_size({"width": 390, "height": 844})
+    alice.evaluate("window.scrollTo(0, 0)")
+    alice.wait_for_timeout(300)
+    check("at 390px (a phone) the page does not scroll sideways and its header keeps the switch in view", alice.evaluate(
+        "document.documentElement.scrollWidth <= window.innerWidth && document.querySelector('.pp-header .yc-language').getBoundingClientRect().right <= window.innerWidth"))
+    alice.screenshot(path=os.path.join(SHOTS, "6h_phone_390.png"))
     alice.set_viewport_size({"width": 1280, "height": 720})
     alice.click(".pp-tutorial-open")
     alice.wait_for_selector(".pp-tutorial[aria-hidden=false]", timeout=T)
@@ -276,7 +282,7 @@ def main():
 
 
 def run(playwright):
-    browser = playwright.chromium.launch()
+    browser = playwright.chromium.launch(executable_path=os.environ.get("POKER_E2E_CHROMIUM") or None)   # POKER_E2E_CHROMIUM: a browser already installed
     # first load, measured: everything the page downloads until it is drawn
     sizes = {"own": 0, "cdn": 0}
     context = browser.new_context(locale=LOCALE, reduced_motion=MOTION, permissions=["clipboard-read", "clipboard-write"])

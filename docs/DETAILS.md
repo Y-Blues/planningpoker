@@ -65,3 +65,9 @@ host's loopback only.
 ```
 GH_TOKEN=... docker compose -f deploy/docker-compose.yml up -d --build
 ```
+
+Loading levers (the image's build, `deploy/Dockerfile` + `deploy/conf/application.yml`): `client_zips: stored` (Pyodide and the
+wheels stored, sent brotli), `client_imports: learn` (the first screen's imports learned in a headless Chromium at build and put
+in the device's first Pyodide snapshot), the browser wheels compiled to `.pyc` (CPython 3.13 beside the server's), `--no-sources`.
+`deploy/predeploy_gates.sh <image>` runs the unit tests, `scripts/e2e/probe_home.py` (read-only) and the e2e on a stage of a unique
+name, and stamps the image for the prod script.

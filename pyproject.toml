@@ -1,31 +1,31 @@
 [project]
 name = "ycappuccino-planningpoker"
-version = "0.1.0.4"
+version = "0.1.1.0"
 description = "Planning poker on YCappuccino: anonymous nicknames, a shared room, live votes over WebSocket, a Pyodide page"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.12"
 dependencies = [
-    "ycappuccino-api>=0.7.64",
-    "ycappuccino-core",
-    "ycappuccino-storage",
-    "ycappuccino-endpoints-storage",  # ICrud (the texts read by the page)
-    "ycappuccino-endpoints-service",
-    "ycappuccino-hosts",
-    "ycappuccino-remote",
-    "ycappuccino-pubsub",
-    "ycappuccino-permissions",  # its Throttle (rate limits) and TokenRights (the anonymous caller reads the texts only)
-    "ycappuccino-client",
-    "ycappuccino-ui",
-    "ycappuccino-ui-web>=0.6.90.4",  # LanguageSwitch (icon), Builder, Drawer, StepList, install_controls
-    "ycappuccino-ui-content",        # the language and translation items, the platform's languages and texts (seed)
+    "ycappuccino-api>=0.7.100",
+    "ycappuccino-core>=0.7.32",
+    "ycappuccino-storage>=0.7.41",
+    "ycappuccino-endpoints-storage>=0.7.46",  # ICrud (the texts read by the page)
+    "ycappuccino-endpoints-service>=0.1.5",
+    "ycappuccino-hosts>=0.6.20",
+    "ycappuccino-remote>=0.7.39",
+    "ycappuccino-pubsub>=0.7.5",
+    "ycappuccino-permissions>=0.7.67",  # its Throttle (rate limits) and TokenRights (the anonymous caller reads the texts only)
+    "ycappuccino-client>=0.6.30",
+    "ycappuccino-ui>=0.5.146",
+    "ycappuccino-ui-web>=0.6.183.1",  # LanguageSwitch (icon), Builder, Drawer, StepList, install_controls
+    "ycappuccino-ui-content>=0.7.10",        # the language and translation items, the platform's languages and texts (seed)
 ]
 
 [project.entry-points."ycappuccino.apps"]
 planningpoker = "ycappuccino.planningpoker"
 
 [dependency-groups]
-dev = ["ycappuccino-build"]
+dev = ["ycappuccino-build>=0.6.28"]
 
 [build-system]
 requires = ["uv_build>=0.12.13,<0.13"]
