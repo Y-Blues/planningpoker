@@ -13,7 +13,6 @@ upsert publishes the new state (RoomEvents). An unknown, malformed or expired ro
 """
 
 import hashlib
-import logging
 import secrets
 import time
 
@@ -27,7 +26,6 @@ from ycappuccino.planningpoker.deck import (DECK, IMPORT_MAX, avatar as avatar_o
                                             task_number, ticket)
 from ycappuccino.planningpoker.state import fields, records, room_state
 
-_logger = logging.getLogger(__name__)
 
 ROOM_ID_BYTES = 24  # 192 bits, 32 URL-safe characters
 _BAD_AVATAR = coded("poker.error.bad_avatar")
