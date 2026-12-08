@@ -3,18 +3,16 @@ sha256 is bound to one nickname per room, so nobody else can act as that nicknam
 (reveal, revote, final estimate, next task, remove, lock) until absent for host_absent_seconds (no call, no ping: the
 participant's seen_at): the earliest-joined participant still present then becomes host, the old host a plain one.
 The check runs in every participant's call, the store holding all of it. Every action ends by touching the room (active_at), whose
-upsert publishes the new state (RoomEvents). An unknown, malformed or purged room answers the same NOT_FOUND.
+upsert publishes the new state (RoomEvents). An unknown, malformed or expired room (the item's expire_after, 90 days of inactivity) answers the same NOT_FOUND.
 
     PlanningPoker:
       max_participants: 30
       max_tasks: 300         # tasks a room holds, imported and queued ones included
       max_import: 200        # tickets one import brings
       host_absent_seconds: 120   # a host unseen that long hands the room to the next participant
-      expiry_days: 90        # rooms inactive longer are purged when a room is created, and at start
 """
 
 import hashlib
-import logging
 import secrets
 import time
 
@@ -28,12 +26,10 @@ from ycappuccino.planningpoker.deck import (DECK, IMPORT_MAX, avatar as avatar_o
                                             task_number, ticket)
 from ycappuccino.planningpoker.state import fields, records, room_state
 
-_logger = logging.getLogger(__name__)
 
 ROOM_ID_BYTES = 24  # 192 bits, 32 URL-safe characters
 _BAD_AVATAR = coded("poker.error.bad_avatar")
 HOST_ONLY = coded("poker.error.host_only")
-_PURGE_BATCH = 100
 
 
 def new_id() -> str:
@@ -47,20 +43,16 @@ def secret_hash(secret: str) -> str:
 class PlanningPoker(IPlanningPoker):
 
     def __init__(self, manager: IManager, limits: IRateLimits, max_participants: int = 30, max_tasks: int = 300,
-                 max_import: int = IMPORT_MAX, expiry_days: float = 90, host_absent_seconds: float = 120) -> None:
+                 max_import: int = IMPORT_MAX, host_absent_seconds: float = 120) -> None:
         self._manager = manager
         self._limits = limits
         self._max_participants = int(max_participants)
         self._max_tasks = int(max_tasks)
         self._max_import = int(max_import)
-        self._expiry = float(expiry_days) * 86400
         self._absent = float(host_absent_seconds)
 
     async def start(self) -> None:
-        try:
-            await self.purge()
-        except Exception:  # the store not ready yet: the next creation purges
-            _logger.warning("expired rooms not purged at start", exc_info=True)
+        pass
 
     async def stop(self) -> None:
         pass
@@ -73,7 +65,6 @@ class PlanningPoker(IPlanningPoker):
         chosen = _avatar(avatar)
         _secret(secret)
         self._limits.count("create")
-        await self.purge()
         room = new_id()
         person = new_id()
         await self._manager.up_sert(PARTICIPANT_ITEM, person, {
@@ -243,21 +234,6 @@ class PlanningPoker(IPlanningPoker):
     async def lock(self, room: str, secret: str, locked: bool) -> dict:
         record, person = await self._host(room, secret)
         return await self._touched(room, person["_id"], locked=bool(locked))
-
-    # ------------------------------------------------------------------ expiry
-
-    async def purge(self) -> int:
-        """the rooms inactive for expiry_days deleted (their participants, tasks and votes by PolymorphicCascade)"""
-        cutoff = time.time() - self._expiry
-        purged = 0
-        while True:
-            expired = await self._manager.get_many(ROOM_ITEM, {"filter": {"active_at": {"$lt": cutoff}},
-                                                               "limit": _PURGE_BATCH})
-            for model in expired:
-                await self._manager.delete(ROOM_ITEM, fields(model)["_id"])
-            purged += len(expired)
-            if len(expired) < _PURGE_BATCH:
-                return purged
 
     # ------------------------------------------------------------------ helpers
 

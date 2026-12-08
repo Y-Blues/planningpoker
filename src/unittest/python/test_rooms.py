@@ -398,13 +398,15 @@ class TestImport(Room):
 
 class TestExpiry(Room):
 
-    async def test_inactive_rooms_are_purged(self):
-        old = await self.room()
-        self.manager.items[ROOM_ITEM][old]["active_at"] = time.time() - 91 * 86400
-        recent = (await self.poker.create_room(self.chloe, "Chloé"))["room"]  # a creation purges
-        self.assertEqual(set(self.manager.items[ROOM_ITEM]), {recent})
-        with self.assertRaises(NotFound):
-            await self.poker.state(old, self.alice)
+    def test_every_item_of_a_room_expires_after_the_same_90_days(self):
+        # one retention, held by the items' expire_after (no hand-written purge); children never outlive their room
+        from ycappuccino.api.decorators import get_item
+        found = {item: get_item(item)["expire_after"] for item in (ROOM_ITEM, PARTICIPANT_ITEM, TASK_ITEM, VOTE_ITEM)}
+        self.assertEqual({e["seconds"] for e in found.values()}, {90 * 86400})
+        self.assertEqual(found[ROOM_ITEM]["field"], "active_at")
+
+    def test_there_is_no_hand_written_purge(self):
+        self.assertFalse(hasattr(PlanningPoker, "purge"))
 
     def test_a_purged_room_takes_its_records_along(self):
         descriptor = yaml.safe_load(resources.files("ycappuccino.planningpoker").joinpath("ycappuccino_app.yml")

@@ -8,7 +8,7 @@ French UI. No account: pick a nickname, create a room, share its link.
 ![Votes hidden](votes_hidden.png) ![Revealed](revealed.png)
 
 - **Rooms** are links: `…/#<id>`, a random 192-bit id (never in server logs: it is the URL's fragment). No listing, no
-  search; an unknown or expired room always answers "Salle introuvable.". Inactive rooms are purged after 90 days.
+  search; an unknown or expired room always answers "Salle introuvable.". Inactive rooms (and their records) expire after 90 days (the items' expire_after).
 - **Identity**: the browser draws a 256-bit secret once and keeps it (localStorage). The server binds a nickname in a
   room to that secret (sha256), so nobody else can vote under it. Clearing the browser's data means a new identity.
 - **Host**: the room's creator reveals, revotes, sets the final estimate, starts the next task (numbers only), removes a

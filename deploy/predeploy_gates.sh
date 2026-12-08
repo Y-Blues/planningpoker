@@ -2,7 +2,7 @@
 # Pre-deploy gate of a planning poker image: a stage of a UNIQUE name (its own network, MongoDB and port, destroyed after), the
 # e2e (4 browsers, 360/390/768/1280 px, French and English) and the read-only home probe, with the unit tests of this checkout;
 # on a full pass writes the stamp ~/.local/state/planningpoker-gates/<image id>.pass that the prod script requires.
-#   deploy/predeploy_gates.sh localhost/planningpoker:v0.1.1.0
+#   deploy/predeploy_gates.sh localhost/planningpoker:v0.1.1.1
 # PYTHON: an interpreter with playwright (default python3); POKER_E2E_CHROMIUM: an installed browser (optional).
 set -euo pipefail
 IMAGE=${1:?image}; PY=${PYTHON:-python3}

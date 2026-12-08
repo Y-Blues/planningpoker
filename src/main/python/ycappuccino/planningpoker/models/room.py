@@ -4,7 +4,7 @@ from ycappuccino.core.decorator_app import Dimension
 
 
 @Dimension(name="planningpoker")
-@Item(collection="poker_rooms", expire_after={"field": "active_at", "seconds": 30 * 86400}, name="poker_room", plural="poker_rooms")
+@Item(collection="poker_rooms", expire_after={"field": "active_at", "seconds": 90 * 86400}, name="poker_room", plural="poker_rooms")
 class PokerRoom(Model):
     """a planning poker room: its id is random and unguessable (the link is the key)"""
 
@@ -35,5 +35,5 @@ class PokerRoom(Model):
 
     @Property(name="active_at", type="number")
     def active_at(self, a_value) -> None:
-        """last activity, epoch seconds: an inactive room is purged"""
+        """last activity, epoch seconds: a room inactive for 90 days expires (expire_after)"""
         self._active_at = a_value
