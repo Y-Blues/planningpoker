@@ -7,6 +7,7 @@
 set -euo pipefail
 IMAGE=${1:?image}; PY=${PYTHON:-python3}
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "${OPS_DEPLOY:-${WORKSPACE:-/home/yaiba/Documents/yblues}/ops/deploy}/lib/gates_scope.sh" && gates_log_start || exit 2   # the run log the stamp proves itself with
 ID=$(podman image inspect --format '{{.Id}}' "$IMAGE" | cut -c1-12)
 N=ppgate-$ID-$$; PORT=$((20000 + RANDOM % 5000)); PROXY=$((PORT + 1)); WORK=$(mktemp -d)
 cleanup() { podman rm -f "$N-app" "$N-mongo" >/dev/null 2>&1 || true; podman network rm "$N-net" >/dev/null 2>&1 || true
@@ -24,5 +25,5 @@ echo "== read-only home probe"; "$PY" "$ROOT/scripts/e2e/probe_home.py" "$BASE" 
 echo "== e2e"; POKER_E2E_BASE=$BASE "$PY" "$ROOT/scripts/e2e/e2e_poker.py" "$WORK" | tee "$WORK/e2e.log" | tail -3
 ! grep -q '^FAIL' "$WORK/e2e.log"
 mkdir -p ~/.local/state/planningpoker-gates
-echo "$(date +%F) gates passed on $IMAGE: unit, probe_home, e2e $(grep -c '^PASS' "$WORK/e2e.log") checks" > ~/.local/state/planningpoker-gates/$ID.pass
+echo "$(date +%F) gates passed on $IMAGE: unit, probe_home, e2e $(grep -c '^PASS' "$WORK/e2e.log") checks $(gates_log_note)" > ~/.local/state/planningpoker-gates/$ID.pass
 echo "OK : stamp written for $ID"
