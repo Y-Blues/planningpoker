@@ -278,7 +278,7 @@ def main():
             os.killpg(server.pid, signal.SIGTERM)
             server.wait(timeout=30)
     print(f"{sum(results)}/{len(results)} passed")
-    sys.exit(0 if all(results) else 1)
+    sys.exit(0 if results and all(results) else 1)   # no check run is not a pass
 
 
 def run(playwright):

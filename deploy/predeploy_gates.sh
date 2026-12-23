@@ -20,11 +20,12 @@ podman run -d --name "$N-app" --network "$N-net" -p "127.0.0.1:$PORT:8080" -e MO
 "$PY" "$ROOT/scripts/e2e/stage_proxy.py" "$PROXY" "$PORT" & PROXY_PID=$!
 BASE=http://localhost:$PROXY/planningpoker/
 for _ in $(seq 1 60); do [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE" || true)" = 200 ] && break; sleep 2; done
-echo "== unit tests"; (cd "$ROOT" && "$PY" -m unittest discover -s src/unittest/python 2>&1 | tail -3)
+echo "== unit tests"; (cd "$ROOT" && gates_tests "$PY" -m unittest discover -s src/unittest/python | tail -3)
 echo "== read-only home probe"; "$PY" "$ROOT/scripts/e2e/probe_home.py" "$BASE" 30
 echo "== e2e"; POKER_E2E_BASE=$BASE "$PY" "$ROOT/scripts/e2e/e2e_poker.py" "$WORK" | tee "$WORK/e2e.log" | tail -3
-! grep -q '^FAIL' "$WORK/e2e.log"
+if grep -q '^FAIL' "$WORK/e2e.log"; then echo "NO STAMP: the e2e has a failed check" >&2; exit 1; fi   # `! grep` alone never stops under set -e
+checks=$(grep -c '^PASS' "$WORK/e2e.log" || true); [ "$checks" -gt 0 ] || { echo "NO STAMP: the e2e ran no check" >&2; exit 1; }
 mkdir -p ~/.local/state/planningpoker-gates
 note="$(gates_log_note)" || exit 1
-echo "$(date +%F) gates passed on $IMAGE: unit, probe_home, e2e $(grep -c '^PASS' "$WORK/e2e.log") checks $note" > ~/.local/state/planningpoker-gates/$ID.pass
+echo "$(date +%F) gates passed on $IMAGE: unit, probe_home, e2e $checks checks $note" > ~/.local/state/planningpoker-gates/$ID.pass
 echo "OK : stamp written for $ID"
