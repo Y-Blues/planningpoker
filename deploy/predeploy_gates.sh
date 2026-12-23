@@ -25,5 +25,6 @@ echo "== read-only home probe"; "$PY" "$ROOT/scripts/e2e/probe_home.py" "$BASE" 
 echo "== e2e"; POKER_E2E_BASE=$BASE "$PY" "$ROOT/scripts/e2e/e2e_poker.py" "$WORK" | tee "$WORK/e2e.log" | tail -3
 ! grep -q '^FAIL' "$WORK/e2e.log"
 mkdir -p ~/.local/state/planningpoker-gates
-echo "$(date +%F) gates passed on $IMAGE: unit, probe_home, e2e $(grep -c '^PASS' "$WORK/e2e.log") checks $(gates_log_note)" > ~/.local/state/planningpoker-gates/$ID.pass
+note="$(gates_log_note)" || exit 1
+echo "$(date +%F) gates passed on $IMAGE: unit, probe_home, e2e $(grep -c '^PASS' "$WORK/e2e.log") checks $note" > ~/.local/state/planningpoker-gates/$ID.pass
 echo "OK : stamp written for $ID"
