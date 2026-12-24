@@ -9,7 +9,7 @@ IMAGE=${1:?image}; PY=${PYTHON:-python3}
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ID=$(podman image inspect --format '{{.Id}}' "$IMAGE" | cut -c1-12)
 N=ppgate-$ID-$$; PORT=$((20000 + RANDOM % 5000)); PROXY=$((PORT + 1)); WORK=$(mktemp -d)
-cleanup() { podman rm -f "$N-app" "$N-mongo" >/dev/null 2>&1 || true; podman network rm "$N-net" >/dev/null 2>&1 || true
+cleanup() { podman rm -f -v "$N-app" "$N-mongo" >/dev/null 2>&1 || true; podman network rm "$N-net" >/dev/null 2>&1 || true
             [ -n "${PROXY_PID:-}" ] && kill "$PROXY_PID" 2>/dev/null || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 podman network create "$N-net" >/dev/null
